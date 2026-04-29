@@ -5,11 +5,17 @@ import SwiftUI
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem?
-    private var popover = NSPopover()
+    private var configPopover = NSPopover()
+    private var aboutPopover = NSPopover()
     private var cancellables = Set<AnyCancellable>()
 
     private let store = ConfigStore()
     private let proxyManager = ProxyManager()
+
+    private struct VersionConfig: Decodable {
+        let version: String
+        let build: String
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         setupPopover()
@@ -23,6 +29,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
 
         store.$config
+            .sink { [weak self] _ in
+                self?.refreshMenu()
+            }
+            .store(in: &cancellables)
+
+        proxyManager.$status
             .sink { [weak self] _ in
                 self?.refreshMenu()
             }
@@ -47,7 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func refreshMenu() {
-        let isRunning = proxyManager.isServerRunning()
+        let isRunning = proxyManager.status == .running || proxyManager.isServerRunning()
         updateStatusIcon(isRunning: isRunning)
         statusItem?.menu = buildMenu()
     }
@@ -56,15 +68,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let button = statusItem?.button else { return }
         let symbol = NSImage(systemSymbolName: "dog.fill", accessibilityDescription: "AI Proxy")
             ?? NSImage(systemSymbolName: "pawprint.fill", accessibilityDescription: "AI Proxy")
-        let config = NSImage.SymbolConfiguration(pointSize: 14, weight: .regular)
-        let image = symbol?.withSymbolConfiguration(config) ?? symbol
-        image?.isTemplate = true
+        let base = NSImage.SymbolConfiguration(pointSize: 14, weight: .regular)
+        let color = NSImage.SymbolConfiguration(hierarchicalColor: isRunning ? .labelColor : .systemGray)
+        let image = symbol?.withSymbolConfiguration(base.applying(color)) ?? symbol
+        image?.isTemplate = false
+        button.appearsDisabled = false
         button.image = image
-        button.appearsDisabled = !isRunning
     }
 
     private func buildMenu() -> NSMenu {
-        let isRunning = proxyManager.isServerRunning()
+        let isRunning = proxyManager.status == .running || proxyManager.isServerRunning()
         let menu = NSMenu()
         menu.autoenablesItems = false
 
@@ -139,6 +152,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         menu.addItem(.separator())
 
+        let aboutItem = NSMenuItem(title: "关于", action: #selector(showAbout), keyEquivalent: "")
+        aboutItem.target = self
+        menu.addItem(aboutItem)
+
         let quitItem = NSMenuItem(title: "退出", action: #selector(quitApp), keyEquivalent: "q")
         quitItem.target = self
         menu.addItem(quitItem)
@@ -173,25 +190,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func setupPopover() {
-        popover.behavior = .transient
-        popover.contentSize = NSSize(width: 520, height: 560)
-        popover.contentViewController = NSHostingController(
+        configPopover.behavior = .transient
+        configPopover.contentSize = NSSize(width: 520, height: 560)
+        configPopover.contentViewController = NSHostingController(
             rootView: RootView(
                 store: store,
                 proxyManager: proxyManager,
                 onSaved: { [weak self] in
-                    self?.popover.performClose(nil)
+                    self?.configPopover.performClose(nil)
                 }
             )
+        )
+
+        aboutPopover.behavior = .transient
+        aboutPopover.contentSize = NSSize(width: 200, height: 88)
+        aboutPopover.contentViewController = NSHostingController(
+            rootView: AboutView(version: loadVersionString())
         )
     }
 
     @objc private func openConfig() {
         guard let button = statusItem?.button else { return }
-        if popover.isShown {
-            popover.performClose(nil)
+        aboutPopover.performClose(nil)
+        if configPopover.isShown {
+            configPopover.performClose(nil)
         } else {
-            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+            configPopover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
             NSApp.activate(ignoringOtherApps: true)
         }
     }
@@ -199,6 +223,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func quitApp() {
         proxyManager.stop()
         NSApp.terminate(nil)
+    }
+
+    @objc private func showAbout() {
+        guard let button = statusItem?.button else { return }
+        if let hosting = aboutPopover.contentViewController as? NSHostingController<AboutView> {
+            hosting.rootView = AboutView(version: loadVersionString())
+        }
+        configPopover.performClose(nil)
+        if aboutPopover.isShown {
+            aboutPopover.performClose(nil)
+        } else {
+            aboutPopover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+            NSApp.activate(ignoringOtherApps: true)
+        }
+    }
+
+    private func loadVersionString() -> String {
+        let fileManager = FileManager.default
+        var candidates: [URL] = []
+
+        if let resourceURL = Bundle.main.resourceURL {
+            candidates.append(resourceURL.appendingPathComponent("version.json"))
+        }
+        candidates.append(URL(fileURLWithPath: fileManager.currentDirectoryPath).appendingPathComponent("version.json"))
+        candidates.append(URL(fileURLWithPath: fileManager.currentDirectoryPath).appendingPathComponent("../version.json"))
+
+        for url in candidates {
+            if let data = try? Data(contentsOf: url),
+               let cfg = try? JSONDecoder().decode(VersionConfig.self, from: data) {
+                return "\(cfg.version) (\(cfg.build))"
+            }
+        }
+        return "1.0.0 (1)"
     }
 
     @objc private func startService() {
@@ -248,5 +305,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store.config.strategy = "round_robin"
         _ = store.save()
         refreshMenu()
+    }
+}
+
+private struct AboutView: View {
+    let version: String
+
+    var body: some View {
+        VStack(spacing: 6) {
+            Text("AI Proxy")
+                .font(.headline)
+                .bold()
+            Text("版本 \(version)")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(12)
+        .background(.ultraThinMaterial)
     }
 }
