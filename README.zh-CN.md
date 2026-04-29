@@ -17,7 +17,9 @@ ai_proxy/
 │   ├── build.sh
 │   ├── run-dev.sh
 │   └── package.sh
-└── README.md
+├── version.json        # 统一版本号配置
+├── README.md           # 英文文档
+└── README.zh-CN.md     # 中文文档
 ```
 
 ## 环境要求
@@ -61,6 +63,22 @@ cd /Users/feit/Project/go-project/ai_proxy
 - 构建 Go + Swift release
 - 生成并写入 App 图标
 - 将 `ai-proxy-server` 复制到 `.app/Contents/Resources/`
+- 从 `version.json` 读取版本号和构建号
+
+## 版本配置
+
+所有版本号统一放在：
+
+`/Users/feit/Project/go-project/ai_proxy/version.json`
+
+示例：
+
+```json
+{
+  "version": "1.0.0",
+  "build": "1"
+}
+```
 
 ## 配置文件
 
@@ -97,3 +115,19 @@ cd /Users/feit/Project/go-project/ai_proxy
 
 3. 图标不更新  
    重新执行 `./scripts/package.sh` 生成全新 `dist`，再替换安装包。
+
+## GitHub 自动发布
+
+工作流文件：
+
+`.github/workflows/release.yml`
+
+触发方式：
+- push 到 `main`/`master`
+- 手动触发 `workflow_dispatch`
+
+发布逻辑：
+- 读取 `version.json` 的版本号
+- 使用 `v<version>` 作为 Release tag（例如 `v1.0.0`）
+- 若该版本 Release 已存在：跳过打包和发布
+- 若不存在：执行构建、打包并上传 Releases 附件

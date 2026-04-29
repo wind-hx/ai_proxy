@@ -17,6 +17,7 @@ ai_proxy/
 │   ├── build.sh
 │   ├── run-dev.sh
 │   └── package.sh
+├── version.json        # Single source of app/release version
 ├── .github/workflows/  # GitHub Actions workflows
 ├── LICENSE
 ├── README.md           # English README
@@ -66,6 +67,22 @@ Output:
 - build Go + Swift release artifacts
 - generate app icon
 - copy `ai-proxy-server` into `.app/Contents/Resources/`
+- read `version` and `build` from `version.json`
+
+## Version Source
+
+All version values are centralized in:
+
+`/Users/feit/Project/go-project/ai_proxy/version.json`
+
+Example:
+
+```json
+{
+  "version": "1.0.0",
+  "build": "1"
+}
+```
 
 ## Runtime Config
 
@@ -99,10 +116,15 @@ Workflow file:
 `.github/workflows/release.yml`
 
 Triggers:
-- push tag `v*` (for example `v1.0.0`)
+- push to `main`/`master`
 - manual trigger (`workflow_dispatch`)
 
-The workflow builds and packages the app, then uploads a zip artifact to GitHub Releases.
+Behavior:
+- reads version from `version.json`
+- uses `v<version>` as release tag (for example `v1.0.0`)
+- checks whether this Release already exists
+- if exists: skip build/publish
+- if not exists: build/package and upload release asset
 
 ## Common Issues
 

@@ -7,6 +7,7 @@ DIST_DIR="$ROOT_DIR/dist"
 APP_NAME="AI Proxy"
 APP_DIR="$DIST_DIR/$APP_NAME.app"
 EXECUTABLE_NAME="AIProxy"
+VERSION_FILE="$ROOT_DIR/version.json"
 
 SWIFT_BIN="$SWIFT_DIR/.build/arm64-apple-macosx/release/ai_proxy"
 RES_SRC_DIR="$SWIFT_DIR/Sources/ai_proxy/Resources"
@@ -15,6 +16,14 @@ ICON_NAME="AppIcon"
 TMP_DIR="$(mktemp -d)"
 ICONSET_DIR="$TMP_DIR/$ICON_NAME.iconset"
 ICON_BASE_PNG="$TMP_DIR/${ICON_NAME}_1024.png"
+
+if [[ ! -f "$VERSION_FILE" ]]; then
+  echo "Error: version config not found: $VERSION_FILE"
+  exit 1
+fi
+
+VERSION="$(/usr/bin/python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d.get("version","1.0.0"))' "$VERSION_FILE")"
+BUILD_NUMBER="$(/usr/bin/python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d.get("build","1"))' "$VERSION_FILE")"
 
 echo "[1/4] Build release artifacts"
 "$ROOT_DIR/scripts/build.sh" release
@@ -101,8 +110,9 @@ chmod +x "$APP_DIR/Contents/MacOS/$EXECUTABLE_NAME"
 if [[ -d "$RES_SRC_DIR" ]]; then
   cp -R "$RES_SRC_DIR/." "$APP_DIR/Contents/Resources/"
 fi
+cp "$VERSION_FILE" "$APP_DIR/Contents/Resources/version.json"
 
-cat > "$APP_DIR/Contents/Info.plist" <<'PLIST'
+cat > "$APP_DIR/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -114,9 +124,9 @@ cat > "$APP_DIR/Contents/Info.plist" <<'PLIST'
   <key>CFBundleIdentifier</key>
   <string>com.feit.aiproxy</string>
   <key>CFBundleVersion</key>
-  <string>1</string>
+  <string>${BUILD_NUMBER}</string>
   <key>CFBundleShortVersionString</key>
-  <string>1.0.0</string>
+  <string>${VERSION}</string>
   <key>CFBundleExecutable</key>
   <string>AIProxy</string>
   <key>CFBundlePackageType</key>
