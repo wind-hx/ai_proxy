@@ -1,0 +1,15 @@
+{
+  "bind": "127.0.0.1:3144",
+  "accessKey": "change-me",
+  "strategy": "round_robin",
+  "requestTimeoutSeconds": 180,
+  "upstreams": [
+    {
+      "name": "nvidia",
+      "baseUrl": "https://integrate.api.nvidia.com",
+      "apiKey": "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",
+      "enabled": true
+    }
+  ],
+  "updatedAt": "2026-04-28T08:02:35.41579Z"
+}

@@ -1,0 +1,19 @@
+.DS_Store
+
+# Build outputs
+dist/
+.build/
+swift-ui/.build/
+
+# SwiftPM/Xcode
+.swiftpm/
+Packages/
+DerivedData/
+xcuserdata/
+
+# Go caches
+.gocache/
+
+# Local env
+.netrc
+
